@@ -3,4 +3,4 @@ pub mod types;
 #[cfg(feature = "event-bot-middlewares")]
 pub mod middleware;
 #[cfg(feature = "event-bot-middlewares")]
-mod tower_adapter;
+pub mod tower_adapter;

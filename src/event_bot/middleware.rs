@@ -5,43 +5,32 @@ use tower::{BoxError, Service};
 use tracing::trace;
 #[cfg(not(target_family = "wasm"))]
 use tower::util::BoxCloneService;
+use crate::event_bot::types::EventBot;
 use crate::types::MaybeSendFuture;
-// static TRACE_ID_SEED: AtomicU64 = AtomicU64::new(1);
-// static CORRELATION_ID_SEED: AtomicU64 = AtomicU64::new(2);
-// 
-// pub async fn trace_middleware(ctx: MiddlewareContext, next: CallNextMiddleware) {
-//     debug!("trace_middleware");
-//     let trace_id = format!("trace-{:016x}", generate_random_id(&TRACE_ID_SEED));
-//     let correlation_id = format!("trace-{:016x}", generate_random_id(&CORRELATION_ID_SEED));
-//     let span = info_span!(
-//         "request",
-//         "trace_id" = trace_id,
-//         "correlation_id" = correlation_id,
-//         "bot" = ctx.bot_box.name.clone(),
-//     );
-// 
-//     async move {
-//         next(ctx).await
-//     }
-//     .instrument(span)
-//     .await
-// }
-// 
 
 
-pub struct BaseHandler <TRequest> {
-    pub bot_entry: Arc<dyn Fn(TRequest) -> BoxFuture<> + Send + Sync>,
+pub struct BaseHandler <B>
+where
+    B: EventBot,
+{
+    pub bot: Arc<B>,
 }
 
-impl<TRequest> Clone for BaseHandler<TRequest> {
+impl<B> Clone for BaseHandler<B>
+where
+    B: EventBot,
+{
     fn clone(&self) -> Self {
         BaseHandler {
-            bot_entry: self.bot_entry.clone(),
+            bot: self.bot.clone(),
         }
     }
 }
 
-impl<TRequest: Send + Sync + 'static> Service<TRequest> for BaseHandler<TRequest> {
+impl<B> Service<B::Message> for BaseHandler<B>
+where
+    B: EventBot,
+{
     type Response = ();
     type Error = BoxError;
     type Future = BoxResultFuture<Self::Response, Self::Error>;
@@ -50,11 +39,15 @@ impl<TRequest: Send + Sync + 'static> Service<TRequest> for BaseHandler<TRequest
         Poll::Ready(Ok(()))
     }
 
-    fn call(&mut self, req: TRequest) -> Self::Future {
+    fn call(&mut self, req: B::Message) -> Self::Future {
         trace!("BaseHandler::call");
-        let entry = self.bot_entry.clone();
+        let replacement = self.bot.clone();
+        let mut inner = std::mem::replace(
+            &mut self.bot,
+            replacement,
+        );
         Box::pin(async move {
-            entry(req).await;
+            inner.handle(req).await;
             trace!("BaseHandler::finish");
             Ok(())
         })
@@ -62,11 +55,11 @@ impl<TRequest: Send + Sync + 'static> Service<TRequest> for BaseHandler<TRequest
 }
 
 #[derive(Clone)]
-pub struct EntryService<S> {
+pub struct EntryService<S: Clone> {
     pub inner: S,
 }
 
-impl<S, TRequest> Service<TRequest> for EntryService<S>
+impl<S: Clone, TRequest> Service<TRequest> for EntryService<S>
 where
     S: Service<TRequest> + Send,
     S::Error: Into<BoxError>,

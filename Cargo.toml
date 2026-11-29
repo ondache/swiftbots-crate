@@ -88,6 +88,10 @@ name = "event_bot_test"
 required-features = ["event-bot", "rt-tokio"]
 
 [[test]]
+name = "middlewares_bot_test"
+required-features = ["event-bot-middlewares", "rt-tokio"]
+
+[[test]]
 name = "oneshot_test"
 required-features = ["event-bot"]
 

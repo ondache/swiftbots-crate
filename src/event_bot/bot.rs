@@ -20,7 +20,7 @@ where B: EventBot
 #[async_trait::async_trait]
 impl<B> RunnableBot for EventBotRunner<B>
 where
-    B: EventBot + SpawnPolicy<B::Message> + Send + Sync,
+    B: EventBot + SpawnPolicy<B::Message>,
 {
     async fn run(self: Arc<Self>) {
         run_event_bot(self.inner.clone()).await
@@ -29,7 +29,7 @@ where
 
 impl<B> BotMetadata for EventBotRunner<B>
 where
-    B: EventBot + Send + Sync,
+    B: EventBot,
 {
     fn name(&self) -> &str {
         self.inner.name()
@@ -42,7 +42,7 @@ where
 
 pub async fn run_event_bot <B>(bot: Arc<B>)
 where
-    B: EventBot + SpawnPolicy<<B as EventBot>::Message> + Send + Sync,
+    B: EventBot + SpawnPolicy<<B as EventBot>::Message>,
 {
     while bot.enabled() {
         let message = bot.listen().await;

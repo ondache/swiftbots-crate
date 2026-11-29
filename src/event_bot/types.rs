@@ -5,8 +5,11 @@ pub trait EventBot:
     BotMetadata
     + EventHandler<Self::Message>
     + EventListener<Self::Message>
+    + Send
+    + Sync
+    + 'static
 {
-    type Message;
+    type Message: Send;
 }
 
 #[async_trait::async_trait]
